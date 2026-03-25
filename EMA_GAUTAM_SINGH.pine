@@ -1,0 +1,87 @@
+//@version=5
+indicator("EMA GAUTAM SINGH", overlay=true)
+
+// ==========================================
+// 1. Inputs and EMA Calculations
+// ==========================================
+ema9 = ta.ema(close, 9)
+ema26 = ta.ema(close, 26)
+ema50 = ta.ema(close, 50)
+
+// Plot EMAs on the chart
+plot(ema9, color=color.blue, title="EMA 9", linewidth=2)
+plot(ema26, color=color.orange, title="EMA 26", linewidth=2)
+plot(ema50, color=color.red, title="EMA 50", linewidth=2)
+
+// ==========================================
+// 2. Crossover Conditions
+// ==========================================
+// Buy: Candle closes above the 50 EMA (crossover from below)
+buySignal = ta.crossover(close, ema50)
+
+// Sell: Candle closes below the 50 EMA (crossunder from above)
+sellSignal = ta.crossunder(close, ema50)
+
+// ==========================================
+// 3. Stop Loss and Take Profit Logic
+// ==========================================
+// Lookback period to find the recent Swing High and Swing Low
+lookback = 10
+swingLow = ta.lowest(low, lookback)
+swingHigh = ta.highest(high, lookback)
+
+// Variables to track our active trade state
+var float entryPrice = na
+var float sl = na
+var float tp = na
+var int tradeState = 0 // 1 for long, -1 for short, 0 for no active trade
+
+// Calculate Risk and set SL/TP for BUY signals
+if buySignal
+    tradeState := 1
+    entryPrice := close
+    sl := swingLow
+    risk = entryPrice - sl
+    // Target is exactly 1:2 ratio
+    tp := entryPrice + (2 * risk)
+
+// Calculate Risk and set SL/TP for SELL signals
+if sellSignal
+    tradeState := -1
+    entryPrice := close
+    sl := swingHigh
+    risk = sl - entryPrice
+    // Target is exactly 1:2 ratio
+    tp := entryPrice - (2 * risk)
+
+// Reset trade state when Stop Loss or Take Profit is hit
+if tradeState == 1
+    if low <= sl or high >= tp
+        tradeState := 0
+        sl := na
+        tp := na
+        entryPrice := na
+
+if tradeState == -1
+    if high >= sl or low <= tp
+        tradeState := 0
+        sl := na
+        tp := na
+        entryPrice := na
+
+// ==========================================
+// 4. Plotting Signals, Stop Loss, and Targets
+// ==========================================
+// Plot Buy/Sell Shapes
+plotshape(buySignal, title="Buy Signal", location=location.belowbar, color=color.green, style=shape.labelup, size=size.small, text="BUY", textcolor=color.white)
+plotshape(sellSignal, title="Sell Signal", location=location.abovebar, color=color.red, style=shape.labeldown, size=size.small, text="SELL", textcolor=color.white)
+
+// Plot moving SL and TP lines while the trade is active
+plot(tradeState != 0 ? sl : na, color=color.red, style=plot.style_linebr, linewidth=2, title="Stop Loss")
+plot(tradeState != 0 ? tp : na, color=color.green, style=plot.style_linebr, linewidth=2, title="Target (1:2)")
+
+// ==========================================
+// 5. Alerts
+// ==========================================
+alertcondition(buySignal, title="Buy Alert", message="Price Closed Above 50 EMA - BUY Signal")
+alertcondition(sellSignal, title="Sell Alert", message="Price Closed Below 50 EMA - SELL Signal")
